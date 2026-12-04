@@ -7,7 +7,8 @@
     "start": "node index.js",
     "dev": "node --watch index.js",
     "test": "node --test tests/*.test.js",
-    "test:lab6:live": "node --test tests/lab6.live.js"
+    "test:lab6:live": "node --test tests/lab6.live.js",
+    "seed": "node Kambaz/Database/seed.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
@@ -18,5 +19,8 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^11.4.0"
   }
 }

@@ -5,7 +5,8 @@
     "lastName": "Lovelace",
     "username": "ada",
     "role": "STUDENT",
-    "email": "ada@example.edu"
+    "email": "ada@example.edu",
+    "password": "123"
   },
   {
     "_id": "234",
@@ -13,7 +14,8 @@
     "lastName": "Turing",
     "username": "alan",
     "role": "STUDENT",
-    "email": "alan@example.edu"
+    "email": "alan@example.edu",
+    "password": "123"
   },
   {
     "_id": "345",
@@ -21,7 +23,8 @@
     "lastName": "Hopper",
     "username": "grace",
     "role": "STUDENT",
-    "email": "grace@example.edu"
+    "email": "grace@example.edu",
+    "password": "123"
   },
   {
     "_id": "456",
@@ -29,7 +32,8 @@
     "lastName": "Prajapati",
     "username": "kishan",
     "role": "STUDENT",
-    "email": "prajapati.kish@northeastern.edu"
+    "email": "prajapati.kish@northeastern.edu",
+    "password": "123"
   },
   {
     "_id": "567",
@@ -37,7 +41,8 @@
     "lastName": "Odinson",
     "username": "thor",
     "role": "STUDENT",
-    "email": "thor@example.edu"
+    "email": "thor@example.edu",
+    "password": "123"
   },
   {
     "_id": "678",
@@ -45,7 +50,8 @@
     "lastName": "Johnson",
     "username": "katherine",
     "role": "STUDENT",
-    "email": "katherine@example.edu"
+    "email": "katherine@example.edu",
+    "password": "123"
   },
   {
     "_id": "789",
@@ -53,6 +59,7 @@
     "lastName": "Torvalds",
     "username": "linus",
     "role": "STUDENT",
-    "email": "linus@example.edu"
+    "email": "linus@example.edu",
+    "password": "123"
   }
 ]

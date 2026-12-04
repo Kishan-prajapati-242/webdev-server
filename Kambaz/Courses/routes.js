@@ -1,33 +1,36 @@
 import { nextId } from '../Database/index.js';
-export function registerCourses(app, db) {
-  app.get('/api/courses', (_, res) => res.json(db.courses));
-  app.get('/api/courses/:courseId', (req, res) => {
-    const course = db.courses.find((c) => c._id === req.params.courseId);
+import { asyncRoute } from '../asyncRoute.js';
+import { courseDao } from './dao.js';
+import { moduleDao } from '../Modules/dao.js';
+import { assignmentDao } from '../Assignments/dao.js';
+import { enrollmentDao } from '../Enrollments/dao.js';
+
+export function registerCourses(app) {
+  app.get('/api/courses', asyncRoute(async (_, res) => res.json(await courseDao.findAllCourses())));
+  app.get('/api/courses/:courseId', asyncRoute(async (req, res) => {
+    const course = await courseDao.findCourseById(req.params.courseId);
     return course ? res.json(course) : res.status(404).json({ message: 'Course not found' });
-  });
-  app.post('/api/courses', (req, res) => {
+  }));
+  app.post('/api/courses', asyncRoute(async (req, res) => {
     const name = String(req.body.name || '').trim();
     if (!name) return res.status(400).json({ message: 'Course name required' });
     const id = nextId('RS');
-    const course = { ...req.body, _id: id, name, number: req.body.number || id,
+    const course = await courseDao.createCourse({ ...req.body, _id: id, name, number: req.body.number || id,
       description: String(req.body.description || ''), image: req.body.image || '/images/a3-rs101.svg',
-      startDate: req.body.startDate || '', term: req.body.term || 'Fall 2026' };
-    db.courses.push(course);
+      startDate: req.body.startDate || '', term: req.body.term || 'Fall 2026' });
     return res.status(201).json(course);
-  });
-  app.put('/api/courses/:courseId', (req, res) => {
-    const course = db.courses.find((c) => c._id === req.params.courseId);
-    if (!course) return res.status(404).json({ message: 'Course not found' });
-    Object.assign(course, { ...req.body, _id: course._id });
-    return res.json(course);
-  });
-  app.delete('/api/courses/:courseId', (req, res) => {
+  }));
+  app.put('/api/courses/:courseId', asyncRoute(async (req, res) => {
+    const { _id, ...changes } = req.body;
+    const course = await courseDao.updateCourse(req.params.courseId, changes);
+    return course ? res.json(course) : res.status(404).json({ message: 'Course not found' });
+  }));
+  app.delete('/api/courses/:courseId', asyncRoute(async (req, res) => {
     const id = req.params.courseId;
-    if (!db.courses.some((c) => c._id === id)) return res.status(404).json({ message: 'Course not found' });
-    db.courses = db.courses.filter((c) => c._id !== id);
-    db.modules = db.modules.filter((m) => m.course !== id);
-    db.assignments = db.assignments.filter((a) => a.course !== id);
-    db.enrollments = db.enrollments.filter((e) => e.course !== id);
+    if (!await courseDao.deleteCourse(id)) return res.status(404).json({ message: 'Course not found' });
+    // Remove the course's modules, assignments and enrollments with it, as in A5.
+    await Promise.all([moduleDao.deleteModulesForCourse(id), assignmentDao.deleteAssignmentsForCourse(id),
+      enrollmentDao.unenrollAllUsersFromCourse(id)]);
     return res.sendStatus(200);
-  });
+  }));
 }

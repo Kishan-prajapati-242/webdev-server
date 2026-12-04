@@ -1,18 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerLab5 } from '../Lab5/index.js';
-import { registerCourses } from '../Kambaz/Courses/routes.js';
-import { registerModules } from '../Kambaz/Modules/routes.js';
-import { registerAssignments } from '../Kambaz/Assignments/routes.js';
-import { registerEnrollments } from '../Kambaz/Enrollments/routes.js';
-import { registerUsers } from '../Kambaz/Users/routes.js';
-import { db } from '../Kambaz/Database/index.js';
 
 const routes = [];
 const app = Object.fromEntries(['get','post','put','delete'].map((method) => [method, (path, handle) => routes.push({ method, path, handle })]));
 registerLab5(app);
-registerCourses(app, db); registerModules(app, db); registerAssignments(app, db);
-registerUsers(app, db); registerEnrollments(app, db);
 const cookieSession = {};
 async function call(method, uri, body = {}, session = cookieSession) {
   const url = new URL(uri, 'http://localhost:4000');
@@ -77,46 +69,4 @@ test('Remote todos GET/filter/POST/PUT/DELETE/404',async()=>{
   assert.equal((await call('DELETE',`/lab5/todos/${created.id}`)).code,404);
 });
 
-test('Courses and modules are per-course and CRUD',async()=>{
-  const courses=(await call('GET','/api/courses')).data;
-  assert.ok(courses.length>=3 && courses.every(c=>c._id && c.name));
-  const a=(await call('GET','/api/courses/RS101/modules')).data;
-  const b=(await call('GET','/api/courses/RS102/modules')).data;
-  assert.ok(a.length>=1 && b.length>=1 && a[0]._id!==b[0]._id);
-  assert.ok(a.every(m=>m.course==='RS101') && b.every(m=>m.course==='RS102'));
-  const newCourse=(await call('POST','/api/courses',{name:'Temporary',number:'TEST'})).data;
-  const changed=(await call('PUT',`/api/courses/${newCourse._id}`,{name:'Modified'})).data;
-  assert.equal(changed.name,'Modified');
-  const newModule=(await call('POST',`/api/courses/${newCourse._id}/modules`,{name:'First'})).data;
-  assert.equal((await call('PUT',`/api/modules/${newModule._id}`,{name:'Second'})).data.name,'Second');
-  assert.equal((await call('DELETE',`/api/modules/${newModule._id}`)).code,200);
-  assert.equal((await call('DELETE',`/api/courses/${newCourse._id}`)).code,200);
-  assert.equal((await call('GET',`/api/courses/${newCourse._id}`)).code,404);
-});
-
-test('Assignments per course and CRUD',async()=>{
-  const a=(await call('GET','/api/courses/RS101/assignments')).data;
-  const b=(await call('GET','/api/courses/RS102/assignments')).data;
-  assert.ok(a.length>=3 && b.length>=3 && a.every(x=>x.course==='RS101'));
-  const created=(await call('POST','/api/courses/RS101/assignments',{title:'Test Assignment'})).data;
-  assert.equal((await call('GET',`/api/assignments/${created._id}`)).data.title,'Test Assignment');
-  assert.equal((await call('PUT',`/api/assignments/${created._id}`,{title:'Updated Assignment'})).data.title,'Updated Assignment');
-  assert.equal((await call('DELETE',`/api/assignments/${created._id}`)).code,200);
-});
-
-test('Account sessions, enrollments, and people',async()=>{
-  const cookieSession1={},cookieSession2={};
-  assert.equal((await call('GET','/api/users/profile',{},cookieSession1)).code,401);
-  const signin=await call('POST','/api/users/signin',{username:'ada',password:'123'},cookieSession1);
-  assert.equal(signin.data.username,'ada');
-  assert.equal((await call('GET','/api/users/profile',{},cookieSession1)).data.username,'ada');
-  assert.equal((await call('GET','/api/users/profile',{},cookieSession2)).code,401);
-  assert.equal((await call('GET','/api/users/current/courses',{},cookieSession1)).code,200);
-  const enrollment=(await call('POST','/api/users/123/courses/RS104')).data;
-  assert.equal(enrollment.user,'123');
-  assert.ok((await call('GET','/api/users/123/courses')).data.some(c=>c._id==='RS104'));
-  assert.ok((await call('GET','/api/courses/RS104/people')).data.some(u=>u._id==='123'));
-  assert.equal((await call('DELETE','/api/users/123/courses/RS104')).code,200);
-  assert.equal((await call('PUT','/api/users/123',{firstName:'Changed'},cookieSession2)).code,403);
-  assert.equal((await call('PUT','/api/users/123',{firstName:'New Ada'},cookieSession1)).data.firstName,'New Ada');
-});
+// Kambaz routes need MongoDB now; they are tested in kambaz.test.js.
