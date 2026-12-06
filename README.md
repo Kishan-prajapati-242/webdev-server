@@ -1,30 +1,24 @@
-# CS5610 A5 — webdev-server
+# Kambaz Pazza API
 
-Express companion server for the existing `webdev-client` Next.js app. Branch `a5` is used for A5 RESTful Web APIs.
+Kishan Shaileshkumar Prajapati · CS 5610-02 · Fall 2026
 
-## Start
+This Express server backs the [Kambaz Pazza client](https://github.com/Kishan-prajapati-242/webdev-client/tree/pazza). The `pazza` branch extends Chapter 6's MongoDB-backed courses and accounts with course-specific folders, posts, answers, and follow-up discussions. Requests use the Kambaz session cookie; the Pazza routes require a signed-in member of that course. Folder changes require an instructor.
+
+## Run locally
 
 ```bash
 npm install
 cp .env.example .env
+# Set DATABASE_CONNECTION_STRING and SESSION_SECRET in the ignored .env file.
+npm run seed
 npm test
-npm run dev
+npm start
 ```
 
-It serves `http://localhost:4000`. Open `/lab5/welcome`, `/lab5/add/12/30`, `/api/courses`, and `/api/courses/RS101/modules` to smoke-test it.
+The seed inserts missing Kambaz documents without overwriting existing ones. For an instructor account, set `SEED_FACULTY_USERNAME` and `SEED_FACULTY_PASSWORD` before seeding a fresh database. Do not commit `.env` or instructor credentials. See [README-A6.md](README-A6.md) for the Chapter 6 data layout.
 
-## Endpoints
+## API and checks
 
-- Lab 5: `/lab5/welcome`, `/lab5/{add,subtract,multiply,divide}/:a/:b`, `/lab5/calculator?operation=...&a=...&b=...`, `/lab5/assignment`, `/lab5/assignment/title`, `/lab5/module`, `/lab5/module/name`, `/lab5/todos` and `/lab5/todos/:id`.
-- Lab 5 edits: assignment title, score and completed; module name and description; todo completed/description; POST/PUT/DELETE todos.
-- Courses: GET/POST `/api/courses`, GET/PUT/DELETE `/api/courses/:courseId`.
-- Modules: GET/POST `/api/courses/:courseId/modules`, GET/PUT/DELETE `/api/modules/:moduleId`.
-- Assignments: GET/POST `/api/courses/:courseId/assignments`, GET/PUT/DELETE `/api/assignments/:assignmentId`.
-- Accounts: `/api/users/signup`, `/signin`, `/signout`, `/profile`, `/api/users/:userId`.
-- Enrollments: `/api/users/:userId/courses`, POST/DELETE `/api/users/:userId/courses/:courseId`, `/api/courses/:courseId/people`.
+Pazza routes start at `/api/courses/:courseId/pazza`. The API supports folder management, listing and creating posts, post details, answers, threaded discussions, and class statistics. The route handlers sanitize rich-text HTML and check visibility and edit permissions. `npm test` runs the existing Lab 5, Lab 6, Kambaz, and Pazza tests against a temporary MongoDB; it does not need Atlas.
 
-The seeded data was reconstructed from the existing A3/A4 courses, modules, assignments, users, and enrollments. It stays **in memory only**, as required for Chapter 5, and resets on process restart. For persistent storage, Chapter 6 adds MongoDB.
-
-## Production
-
-Deploy `a5` to Render with build `npm install`, start `npm start`, `SERVER_ENV=production`, `NODE_ENV=production`, `CLIENT_URL` equal to your actual Vercel preview origin, and a unique `SESSION_SECRET`. Set `NEXT_PUBLIC_HTTP_SERVER` in the Vercel client to the Render origin, then redeploy Vercel. See the companion client `README-A5.md` for full step-by-step instructions.
+Deploy this branch as a separate Render service and set `DATABASE_CONNECTION_STRING`, `SESSION_SECRET`, `CLIENT_URL` (the exact project Vercel origin), `SERVER_URL`, `SERVER_ENV=production`, and `NODE_ENV=production`. The client sets `NEXT_PUBLIC_HTTP_SERVER` to this service's HTTPS origin. Sessions use an in-memory store, so a restart signs users out. The inherited Kambaz enrollment API permits enrollment by user ID; this is a course demonstration, not a production authorization design.

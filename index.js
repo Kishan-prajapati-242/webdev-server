@@ -12,6 +12,7 @@ import { registerModules } from './Kambaz/Modules/routes.js';
 import { registerAssignments } from './Kambaz/Assignments/routes.js';
 import { registerEnrollments } from './Kambaz/Enrollments/routes.js';
 import { registerUsers } from './Kambaz/Users/routes.js';
+import { registerPazza } from './Kambaz/Pazza/routes.js';
 
 export const app = express();
 const development = process.env.SERVER_ENV === 'development' || process.env.NODE_ENV !== 'production';
@@ -42,6 +43,7 @@ registerCourses(app);
 registerModules(app);
 registerAssignments(app);
 registerEnrollments(app);
+registerPazza(app);
 app.use((_, res) => res.status(404).json({ message: 'Route not found' }));
 app.use((error, _req, res, _next) => {
   if (error.name === 'ValidationError' || error.name === 'CastError') return res.status(400).json({ message: error.message });
