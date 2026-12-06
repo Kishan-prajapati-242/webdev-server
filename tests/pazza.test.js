@@ -77,13 +77,26 @@ test('private posts, sanitizing, permissions, folders, answers and nested replie
     details: '<p>One answer per group</p>', folders: [folderId], audience: 'ALL' });
   assert.equal(publicPost.code, 201);
   const publicId = publicPost.data._id;
+  let listed = (await alan('GET', `${path}/posts`)).data.find((post) => post._id === publicId);
+  assert.equal(listed.viewedBy.includes('234'), false);
+  assert.equal(listed.answered, false);
+  assert.equal(listed.resolved, false);
   assert.equal((await alan('GET', `${path}/posts/${publicId}`)).code, 200);
+  listed = (await alan('GET', `${path}/posts`)).data.find((post) => post._id === publicId);
+  assert.equal(listed.viewedBy.includes('234'), true);
+  assert.equal((await alan('PUT', `${path}/posts/${publicId}/resolution`, { resolved: true })).code, 403);
+  assert.equal((await ada('PUT', `${path}/posts/${publicId}/resolution`, { resolved: 'yes' })).code, 400);
+  assert.equal((await ada('PUT', `${path}/posts/${publicId}/resolution`, { resolved: true })).data.resolved, true);
+  assert.equal((await alan('GET', `${path}/posts`)).data.find((post) => post._id === publicId).resolved, true);
+  assert.equal((await teacher('PUT', `${path}/posts/${publicId}/resolution`, { resolved: false })).data.resolved, false);
   assert.equal((await alan('POST', `${path}/posts/${publicId}/answers`, { text: '<p><br></p>' })).code, 400);
   const studentAnswer = await alan('POST', `${path}/posts/${publicId}/answers`, { text: '<p>Start with the modules.</p>' });
   assert.equal(studentAnswer.code, 201);
+  assert.equal((await ada('GET', `${path}/posts`)).data.find((post) => post._id === publicId).answered, true);
   assert.equal((await alan('PUT', `${path}/posts/${publicId}/answers/${studentAnswer.data._id}`, { text: '<p>Read module one.</p>' })).code, 200);
   assert.equal((await ada('PUT', `${path}/posts/${publicId}/answers/${studentAnswer.data._id}`, { text: 'not mine' })).code, 403);
   assert.equal((await alan('DELETE', `${path}/posts/${publicId}/answers/${studentAnswer.data._id}`)).code, 204);
+  assert.equal((await ada('GET', `${path}/posts`)).data.find((post) => post._id === publicId).answered, false);
   const publicDiscussion = await alan('POST', `${path}/posts/${publicId}/discussions`, { text: 'Clarify the deadline' });
   assert.equal((await alan('PUT', `${path}/posts/${publicId}/discussions/${publicDiscussion.data._id}`, { text: 'Clarify the date', resolved: true })).data.resolved, true);
   assert.equal((await teacher('PUT', `${path}/posts/${publicId}/discussions/${publicDiscussion.data._id}`, { resolved: false })).data.resolved, false);
@@ -92,6 +105,7 @@ test('private posts, sanitizing, permissions, folders, answers and nested replie
   const selectedPost = await ada('POST', `${path}/posts`, { type: 'NOTE', summary: 'For Alan',
     details: '<p>Only Alan should see this</p>', folders: [folderId], audience: 'SELECTED', visibleTo: ['234'] });
   assert.equal(selectedPost.code, 201);
+  assert.equal((await ada('PUT', `${path}/posts/${selectedPost.data._id}/resolution`, { resolved: true })).code, 400);
   assert.equal((await alan('GET', `${path}/posts/${selectedPost.data._id}`)).code, 200);
   assert.equal((await teacher('GET', `${path}/posts/${selectedPost.data._id}`)).code, 404);
   assert.equal((await teacher('GET', `${path}/stats`)).data.posts, 0);

@@ -71,7 +71,10 @@ export function registerPazza(app) {
 
   app.get(`${base}/posts`, asyncRoute(async (req, res) => {
     const posts = await Post.find({ course: req.params.courseId }).sort({ createdAt: -1 }).lean();
-    res.json(posts.filter((post) => visible(post, req.session.currentUser)));
+    const shown = posts.filter((post) => visible(post, req.session.currentUser));
+    const answers = await Answer.find({ post: { $in: shown.map((post) => post._id) } }).select('post').lean();
+    const answered = new Set(answers.map((answer) => answer.post));
+    res.json(shown.map((post) => ({ ...post, resolved: post.resolved ?? false, answered: answered.has(post._id) })));
   }));
   app.post(`${base}/posts`, asyncRoute(async (req, res) => {
     const user = req.session.currentUser;
@@ -111,6 +114,13 @@ export function registerPazza(app) {
     const summary = text(req.body.summary), details = html(req.body.details);
     if (!summary || summary.length > 100 || !hasContent(details)) return fail(res, 400, 'Summary and details are required');
     res.json(await Post.findByIdAndUpdate(post._id, { summary, details }, { new: true }));
+  }));
+  app.put(`${base}/posts/:postId/resolution`, asyncRoute(async (req, res) => {
+    const post = await loadPost(req, res); if (!post) return;
+    if (!canEdit(post, req.session.currentUser)) return fail(res, 403, 'Not authorized');
+    if (post.type !== 'QUESTION' || typeof req.body.resolved !== 'boolean')
+      return fail(res, 400, 'Choose resolved or unresolved for a question');
+    res.json(await Post.findByIdAndUpdate(post._id, { resolved: req.body.resolved }, { new: true }));
   }));
   app.delete(`${base}/posts/:postId`, asyncRoute(async (req, res) => {
     const post = await loadPost(req, res); if (!post) return;

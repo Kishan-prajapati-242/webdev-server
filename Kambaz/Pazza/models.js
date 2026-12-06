@@ -23,6 +23,7 @@ const postSchema = new Schema({
   folders: [{ type: String }],
   visibleTo: [{ type: String }],
   viewedBy: [{ type: String }],
+  resolved: { type: Boolean, default: false },
 }, options);
 
 const answerSchema = new Schema({
