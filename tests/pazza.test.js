@@ -45,6 +45,10 @@ test('private posts, sanitizing, permissions, folders, answers and nested replie
   assert.ok(folders.length >= 8);
   assert.equal((await ada('POST', `${path}/folders`, { name: 'not allowed' })).code, 403);
   const folderId = folders[0]._id;
+  assert.equal((await ada('POST', `${path}/posts`, { type: 'QUESTION', summary: 'Empty body',
+    details: '<p><br></p>', folders: [folderId], audience: 'ALL' })).code, 400);
+  assert.equal((await ada('POST', `${path}/posts`, { type: 'QUESTION', summary: 'Bad audience',
+    details: '<p>Private</p>', folders: [folderId], audience: 'UNKNOWN' })).code, 400);
   const created = await ada('POST', `${path}/posts`, { type: 'QUESTION', summary: 'Private question',
     details: '<p>Need help</p><script>alert(1)</script>', folders: [folderId], audience: 'SELECTED', visibleTo: ['INSTRUCTORS'] });
   assert.equal(created.code, 201);
@@ -62,13 +66,39 @@ test('private posts, sanitizing, permissions, folders, answers and nested replie
   const reply = await teacher('POST', `${path}/posts/${id}/discussions`, { parent: discussion.data._id, text: 'Reply' });
   assert.equal(reply.code, 201);
   assert.equal((await teacher('PUT', `${path}/posts/${id}/discussions/${discussion.data._id}`, { resolved: true })).data.resolved, true);
+  assert.equal((await alan('PUT', `${path}/posts/${id}/discussions/${discussion.data._id}`, { resolved: false })).code, 404);
   const reloaded = (await ada('GET', `${path}/posts/${id}`)).data;
   assert.equal(reloaded.answers.length, 1);
   assert.equal(reloaded.discussions.length, 2);
   assert.equal((await teacher('GET', `${path}/stats`)).data.posts, 1);
   assert.equal((await teacher('DELETE', `${path}/posts/${id}`)).code, 204);
   assert.equal((await ada('GET', `${path}/posts/${id}`)).code, 404);
+  const publicPost = await ada('POST', `${path}/posts`, { type: 'QUESTION', summary: 'Public question',
+    details: '<p>One answer per group</p>', folders: [folderId], audience: 'ALL' });
+  assert.equal(publicPost.code, 201);
+  const publicId = publicPost.data._id;
+  assert.equal((await alan('GET', `${path}/posts/${publicId}`)).code, 200);
+  assert.equal((await alan('POST', `${path}/posts/${publicId}/answers`, { text: '<p><br></p>' })).code, 400);
+  const studentAnswer = await alan('POST', `${path}/posts/${publicId}/answers`, { text: '<p>Start with the modules.</p>' });
+  assert.equal(studentAnswer.code, 201);
+  assert.equal((await alan('PUT', `${path}/posts/${publicId}/answers/${studentAnswer.data._id}`, { text: '<p>Read module one.</p>' })).code, 200);
+  assert.equal((await ada('PUT', `${path}/posts/${publicId}/answers/${studentAnswer.data._id}`, { text: 'not mine' })).code, 403);
+  assert.equal((await alan('DELETE', `${path}/posts/${publicId}/answers/${studentAnswer.data._id}`)).code, 204);
+  const publicDiscussion = await alan('POST', `${path}/posts/${publicId}/discussions`, { text: 'Clarify the deadline' });
+  assert.equal((await alan('PUT', `${path}/posts/${publicId}/discussions/${publicDiscussion.data._id}`, { text: 'Clarify the date', resolved: true })).data.resolved, true);
+  assert.equal((await teacher('PUT', `${path}/posts/${publicId}/discussions/${publicDiscussion.data._id}`, { resolved: false })).data.resolved, false);
+  assert.equal((await alan('DELETE', `${path}/posts/${publicId}/discussions/${publicDiscussion.data._id}`)).code, 204);
+  assert.equal((await teacher('DELETE', `${path}/posts/${publicId}`)).code, 204);
+  const selectedPost = await ada('POST', `${path}/posts`, { type: 'NOTE', summary: 'For Alan',
+    details: '<p>Only Alan should see this</p>', folders: [folderId], audience: 'SELECTED', visibleTo: ['234'] });
+  assert.equal(selectedPost.code, 201);
+  assert.equal((await alan('GET', `${path}/posts/${selectedPost.data._id}`)).code, 200);
+  assert.equal((await teacher('GET', `${path}/posts/${selectedPost.data._id}`)).code, 404);
+  assert.equal((await teacher('GET', `${path}/stats`)).data.posts, 0);
+  assert.equal((await ada('DELETE', `${path}/posts/${selectedPost.data._id}`)).code, 204);
   const extra = (await teacher('POST', `${path}/folders`, { name: 'Temporary' })).data;
+  assert.equal((await teacher('PUT', `${path}/folders/${extra._id}`, { name: folders[0].name.toUpperCase() })).code, 409);
+  assert.equal((await teacher('PUT', `${path}/folders/${extra._id}`, { name: 'Renamed' })).data.name, 'Renamed');
   assert.equal((await teacher('DELETE', `${path}/folders/${extra._id}`)).code, 204);
   assert.ok(!(await teacher('GET', `${path}/folders`)).data.some((f) => f._id === extra._id));
 });

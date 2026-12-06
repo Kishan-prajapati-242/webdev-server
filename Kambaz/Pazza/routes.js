@@ -12,6 +12,7 @@ const html = (input) => sanitizeHtml(text(input), {
   allowedAttributes: { a: ['href', 'target', 'rel'] },
   allowedSchemes: ['https', 'http', 'mailto'],
 }).trim();
+const hasContent = (value) => value.replace(/<[^>]*>/g, '').replace(/&(?:nbsp|#160|#xa0);/gi, ' ').trim().length > 0;
 const visible = (post, user) => !post.visibleTo.length || post.author === user._id ||
   post.visibleTo.includes(user._id) || (instructor(user) && post.visibleTo.includes('INSTRUCTORS'));
 const canEdit = (item, user) => item.author === user._id || instructor(user);
@@ -55,6 +56,8 @@ export function registerPazza(app) {
   app.put(`${base}/folders/:folderId`, faculty, asyncRoute(async (req, res) => {
     const folderName = text(req.body.name);
     if (!folderName || folderName.length > 60) return fail(res, 400, 'Folder name must be 1–60 characters');
+    if ((await foldersFor(req.params.courseId)).some((x) => x._id !== req.params.folderId && x.name.toLowerCase() === folderName.toLowerCase()))
+      return fail(res, 409, 'Folder already exists');
     const row = await Folder.findOneAndUpdate({ _id: req.params.folderId, course: req.params.courseId },
       { name: folderName }, { new: true, runValidators: true });
     return row ? res.json(row) : fail(res, 404, 'Folder not found');
@@ -74,8 +77,9 @@ export function registerPazza(app) {
     const user = req.session.currentUser;
     const summary = text(req.body.summary), details = html(req.body.details);
     const folders = Array.isArray(req.body.folders) ? [...new Set(req.body.folders.filter((v) => typeof v === 'string'))] : [];
-    if (!['QUESTION', 'NOTE'].includes(req.body.type) || !summary || summary.length > 100 || !details || !folders.length)
+    if (!['QUESTION', 'NOTE'].includes(req.body.type) || !summary || summary.length > 100 || !hasContent(details) || !folders.length)
       return fail(res, 400, 'Type, summary (at most 100 characters), details and a folder are required');
+    if (!['ALL', 'SELECTED'].includes(req.body.audience)) return fail(res, 400, 'Choose who can see this post');
     const valid = await Folder.countDocuments({ _id: { $in: folders }, course: req.params.courseId });
     if (valid !== folders.length) return fail(res, 400, 'Choose folders from this course');
     const recipients = req.body.visibleTo;
@@ -105,7 +109,7 @@ export function registerPazza(app) {
     const post = await loadPost(req, res); if (!post) return;
     if (!canEdit(post, req.session.currentUser)) return fail(res, 403, 'Not authorized');
     const summary = text(req.body.summary), details = html(req.body.details);
-    if (!summary || summary.length > 100 || !details) return fail(res, 400, 'Summary and details are required');
+    if (!summary || summary.length > 100 || !hasContent(details)) return fail(res, 400, 'Summary and details are required');
     res.json(await Post.findByIdAndUpdate(post._id, { summary, details }, { new: true }));
   }));
   app.delete(`${base}/posts/:postId`, asyncRoute(async (req, res) => {
@@ -120,7 +124,7 @@ export function registerPazza(app) {
     if (post.type !== 'QUESTION' || await Answer.exists({ post: post._id, authorRole: instructor(req.session.currentUser) ? 'FACULTY' : 'STUDENT' }))
       return fail(res, 400, 'This question already has an answer from this group');
     const value = html(req.body.text);
-    if (!value) return fail(res, 400, 'Answer is required');
+    if (!hasContent(value)) return fail(res, 400, 'Answer is required');
     const user = req.session.currentUser;
     res.status(201).json(await Answer.create({ post: post._id, author: user._id, authorName: name(user),
       authorRole: instructor(user) ? 'FACULTY' : 'STUDENT', text: value }));
@@ -130,7 +134,7 @@ export function registerPazza(app) {
     const answer = await Answer.findOne({ _id: req.params.answerId, post: post._id }).lean();
     if (!answer) return fail(res, 404, 'Answer not found');
     if (!canEdit(answer, req.session.currentUser)) return fail(res, 403, 'Not authorized');
-    const value = html(req.body.text); if (!value) return fail(res, 400, 'Answer is required');
+    const value = html(req.body.text); if (!hasContent(value)) return fail(res, 400, 'Answer is required');
     res.json(await Answer.findByIdAndUpdate(answer._id, { text: value }, { new: true }));
   }));
   app.delete(`${base}/posts/:postId/answers/:answerId`, asyncRoute(async (req, res) => {
