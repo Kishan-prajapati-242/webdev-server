@@ -136,9 +136,11 @@ test('signup, duplicate signup, signin, profile, update and delete', async () =>
   assert.equal(signin.data._id, id);
   assert.equal((await other('GET', '/api/users/profile')).data._id, id);
 
-  // Only the signed-in user may change or delete their own account.
-  assert.equal((await call('PUT', `/api/users/${id}`, { firstName: 'Mallory' })).code, 403);
-  assert.equal((await call('DELETE', `/api/users/${id}`)).code, 403);
+  // Chapter 6's People CRUD routes accept updates without a profile session.
+  const anonymousUpdate = await call('PUT', `/api/users/${id}`, { firstName: 'Mallory', role: 'ADMIN', password: 'tamper' });
+  assert.equal(anonymousUpdate.code, 200);
+  assert.equal(anonymousUpdate.data.firstName, 'Mallory');
+  assert.equal(anonymousUpdate.data.role, 'STUDENT');
   const updated = await tab('PUT', `/api/users/${id}`, { firstName: 'Probe', password: '' });
   assert.equal(updated.data.firstName, 'Probe');
   assert.equal((await call('GET', `/api/users/${id}`)).data.firstName, 'Probe');
@@ -157,6 +159,10 @@ test('signup, duplicate signup, signin, profile, update and delete', async () =>
   assert.equal((await tab('DELETE', `/api/users/${id}`)).code, 200);
   assert.equal((await call('GET', `/api/users/${id}`)).code, 404);
   assert.equal((await tab('GET', '/api/users/profile')).code, 401);
+  const disposable = await call('POST', '/api/users', { username: probe('delete'), password: 'pw' });
+  assert.equal(disposable.code, 201);
+  assert.equal((await call('DELETE', `/api/users/${disposable.data._id}`)).code, 200);
+  assert.equal((await call('GET', `/api/users/${disposable.data._id}`)).code, 404);
 });
 
 test('POST /api/users creates a student without signing in', async () => {

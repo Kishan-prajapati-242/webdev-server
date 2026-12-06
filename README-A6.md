@@ -32,7 +32,7 @@ Modules and assignments keep their own collections and point to their course by 
 | `GET /api/users/:userId` | one user, or 404 |
 | `POST /api/users/signup`, `/signin`, `/signout`, `GET /api/users/profile` | session account flow |
 | `POST /api/users` | create a student without signing in |
-| `PUT` / `DELETE /api/users/:userId` | own account only, otherwise 403 |
+| `PUT` / `DELETE /api/users/:userId` | Chapter 6 user CRUD by ID; role changes are blocked, and password changes require the user's session |
 | `GET /api/courses/:courseId/users` (and A5's `/people`) | users enrolled in a course |
 
 ## Run locally

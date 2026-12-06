@@ -53,22 +53,22 @@ export function registerUsers(app) {
     return user ? res.json(user) : res.status(404).json({ message: 'User not found' });
   }));
   app.put('/api/users/:userId', asyncRoute(async (req, res) => {
-    // Only the authenticated user can change their own profile.
-    if (req.session.currentUser?._id !== req.params.userId) return res.status(403).json({ message: 'Not authorized' });
+    // Chapter 6 also edits a user from People without a profile session.
+    const ownProfile = req.session.currentUser?._id === req.params.userId;
     const changes = Object.fromEntries(EDITABLE.filter((key) => key in req.body).map((key) => [key, req.body[key]]));
-    if (typeof req.body.password === 'string' && req.body.password) changes.password = req.body.password; // blank keeps the old one
+    // Password changes still require the signed-in user's session.
+    if (ownProfile && typeof req.body.password === 'string' && req.body.password) changes.password = req.body.password;
     const updated = await userDao.updateUser(req.params.userId, changes);
     if (!updated) return res.status(404).json({ message: 'User not found' });
-    req.session.currentUser = updated;
+    if (ownProfile) req.session.currentUser = updated;
     return res.json(updated);
   }));
   app.delete('/api/users/:userId', asyncRoute(async (req, res) => {
-    // Same rule as updates: a signed-in user can delete only their own account.
-    if (req.session.currentUser?._id !== req.params.userId) return res.status(403).json({ message: 'Not authorized' });
+    const ownProfile = req.session.currentUser?._id === req.params.userId;
     const deleted = await userDao.deleteUser(req.params.userId);
     if (!deleted) return res.status(404).json({ message: 'User not found' });
     await enrollmentDao.removeEnrollmentsForUser(req.params.userId);
-    delete req.session.currentUser;
+    if (ownProfile) delete req.session.currentUser;
     return res.sendStatus(200);
   }));
 }
