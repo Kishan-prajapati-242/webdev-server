@@ -111,6 +111,12 @@ test('private posts, sanitizing, permissions, folders, answers and nested replie
   assert.equal((await teacher('GET', `${path}/stats`)).data.posts, 0);
   assert.equal((await ada('DELETE', `${path}/posts/${selectedPost.data._id}`)).code, 204);
   const extra = (await teacher('POST', `${path}/folders`, { name: 'Temporary' })).data;
+  const beforeOrder = (await teacher('GET', `${path}/folders`)).data.map((folder) => folder._id);
+  const reversed = [...beforeOrder].reverse();
+  assert.equal((await ada('PUT', `${path}/folders/order`, { ids: reversed })).code, 403);
+  assert.equal((await teacher('PUT', `${path}/folders/order`, { ids: [extra._id] })).code, 400);
+  assert.deepEqual((await teacher('PUT', `${path}/folders/order`, { ids: reversed })).data.map((folder) => folder._id), reversed);
+  assert.deepEqual((await teacher('GET', `${path}/folders`)).data.map((folder) => folder._id), reversed);
   assert.equal((await teacher('PUT', `${path}/folders/${extra._id}`, { name: folders[0].name.toUpperCase() })).code, 409);
   assert.equal((await teacher('PUT', `${path}/folders/${extra._id}`, { name: 'Renamed' })).data.name, 'Renamed');
   assert.equal((await teacher('DELETE', `${path}/folders/${extra._id}`)).code, 204);

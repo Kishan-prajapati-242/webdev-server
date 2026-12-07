@@ -8,6 +8,7 @@ const folderSchema = new Schema({
   _id: { type: String, default: () => randomUUID() },
   course: { type: String, required: true, index: true },
   name: { type: String, required: true, trim: true },
+  position: { type: Number, default: 0 },
 }, options);
 folderSchema.index({ course: 1, name: 1 }, { unique: true });
 

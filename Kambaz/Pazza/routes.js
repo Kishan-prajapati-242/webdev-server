@@ -39,19 +39,33 @@ export function registerPazza(app) {
     const setup = await FolderSetup.findOneAndUpdate({ _id: course },
       { $setOnInsert: { initialized: true } }, { upsert: true, includeResultMetadata: true });
     if (!setup.lastErrorObject.updatedExisting) {
-      for (const folderName of defaults) await Folder.updateOne({ course, name: folderName },
-        { $setOnInsert: { course, name: folderName } }, { upsert: true });
+      for (const [position, folderName] of defaults.entries()) await Folder.updateOne({ course, name: folderName },
+        { $setOnInsert: { course, name: folderName, position } }, { upsert: true });
     }
-    return Folder.find({ course }).sort({ createdAt: 1 }).lean();
+    return Folder.find({ course }).sort({ position: 1, createdAt: 1 }).lean();
   };
 
   app.get(`${base}/folders`, asyncRoute(async (req, res) => res.json(await foldersFor(req.params.courseId))));
   app.post(`${base}/folders`, faculty, asyncRoute(async (req, res) => {
     const folderName = text(req.body.name);
     if (!folderName || folderName.length > 60) return fail(res, 400, 'Folder name must be 1–60 characters');
-    if ((await foldersFor(req.params.courseId)).some((x) => x.name.toLowerCase() === folderName.toLowerCase()))
+    const existing = await foldersFor(req.params.courseId);
+    if (existing.some((x) => x.name.toLowerCase() === folderName.toLowerCase()))
       return fail(res, 409, 'Folder already exists');
-    return res.status(201).json(await Folder.create({ course: req.params.courseId, name: folderName }));
+    const position = Math.max(-1, ...existing.map((folder) => folder.position ?? -1)) + 1;
+    return res.status(201).json(await Folder.create({ course: req.params.courseId, name: folderName, position }));
+  }));
+  app.put(`${base}/folders/order`, faculty, asyncRoute(async (req, res) => {
+    const existing = await foldersFor(req.params.courseId);
+    const ids = req.body.ids;
+    if (!Array.isArray(ids) || ids.length !== existing.length || new Set(ids).size !== existing.length ||
+        ids.some((id) => typeof id !== 'string' || !existing.some((folder) => folder._id === id)))
+      return fail(res, 400, 'Provide every folder in this course once');
+    if (!ids.length) return res.json([]);
+    await Folder.bulkWrite(ids.map((id, position) => ({ updateOne: {
+      filter: { _id: id, course: req.params.courseId }, update: { $set: { position } },
+    } })));
+    return res.json(await foldersFor(req.params.courseId));
   }));
   app.put(`${base}/folders/:folderId`, faculty, asyncRoute(async (req, res) => {
     const folderName = text(req.body.name);
